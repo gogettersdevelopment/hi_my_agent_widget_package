@@ -1,9 +1,9 @@
 export interface HiMyAgentAttributes {
     'api-url': string;
     'public-token': string;
-    'title'?: string;
+    title?: string;
     'primary-color'?: string;
-    'icon'?: string;
+    icon?: string;
     'welcome-message'?: string;
 }
 

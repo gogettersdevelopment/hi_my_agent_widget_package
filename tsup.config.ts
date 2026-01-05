@@ -6,8 +6,7 @@ export default defineConfig({
     dts: true,
     minify: true,
     clean: true,
-    // Do not exclude marked if you want it bundled for the user
-    external: [],
-    // Ensure styles and other assets work
+    external: ['react', 'marked'], // React is provided by the host app
+    injectStyle: true,
     platform: 'browser',
 });
