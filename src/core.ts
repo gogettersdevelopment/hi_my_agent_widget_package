@@ -1,12 +1,18 @@
 import { marked } from 'marked';
+import { io, Socket } from 'socket.io-client';
 
 export class AgentChatWidget extends HTMLElement {
+    private socket: Socket | null = null;
+
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
     }
 
-    connectedCallback() { this.render(); }
+    connectedCallback() {
+        this.render();
+        this.initSocket();
+    }
 
     getPersistentUserId(): string {
         if (typeof window === 'undefined') return '';
@@ -20,6 +26,38 @@ export class AgentChatWidget extends HTMLElement {
             localStorage.setItem('agent_chat_user_id', userId);
         }
         return userId;
+    }
+
+    private initSocket() {
+        const apiUrl = this.getAttribute('api-url');
+        const uid = this.getPersistentUserId();
+
+        if (!apiUrl || this.socket) return;
+
+        // NestJS namespace usually matches the gateway path, e.g., /chat
+        this.socket = io(`${apiUrl}/chat`, {
+            query: { platformUserId: uid },
+            transports: ['websocket']
+        });
+
+        this.socket.on('connect', () => {
+            console.log('[AgentChat] Socket Connected');
+        });
+
+        this.socket.on('staff_reply', (data: { content: string }) => {
+            const msgBox = this.shadowRoot!.getElementById('messages') as HTMLElement;
+            if (msgBox && data.content) {
+                const htmlContent = marked.parse(data.content) as string;
+                this.appendMsg(msgBox, htmlContent, 'agent');
+
+                // Visual notification if closed
+                const win = this.shadowRoot!.getElementById('win');
+                if (win && !win.classList.contains('open')) {
+                    const btn = this.shadowRoot!.getElementById('btn');
+                    if (btn) btn.style.border = '2px solid #ef4444';
+                }
+            }
+        });
     }
 
     render() {
@@ -70,7 +108,12 @@ export class AgentChatWidget extends HTMLElement {
 
         if (welcome) this.appendMsg(msgBox, welcome, 'agent');
 
-        btn!.onclick = () => win!.classList.toggle('open');
+        btn!.onclick = () => {
+            win!.classList.toggle('open');
+            btn!.style.border = 'none'; // Clear notification
+            setTimeout(() => msgBox.scrollTop = msgBox.scrollHeight, 10);
+        };
+
         this.shadowRoot!.getElementById('close')!.onclick = () => win!.classList.remove('open');
 
         input.onkeypress = async (e) => {
@@ -142,5 +185,11 @@ export class AgentChatWidget extends HTMLElement {
                 box.scrollTop = box.scrollHeight;
             }
         } catch (e) { agentEl.innerHTML = "Error connecting."; }
+    }
+
+    disconnectedCallback() {
+        if (this.socket) {
+            this.socket.disconnect();
+        }
     }
 }

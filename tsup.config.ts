@@ -6,7 +6,10 @@ export default defineConfig({
     dts: true,
     minify: true,
     clean: true,
-    external: ['react', 'marked'], // React is provided by the host app
+    // Keep react and marked external to reduce bundle size if the host uses them
+    // but bundle socket.io-client for better "plug-and-play"
+    external: ['react', 'marked'],
     injectStyle: true,
     platform: 'browser',
+    treeshake: true,
 });
